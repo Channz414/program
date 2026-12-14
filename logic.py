@@ -17,8 +17,15 @@ def add_months(d, m):
     y += d.year; mo += 1
     return date(y, mo, min(d.day, calendar.monthrange(y, mo)[1]))
 
-def masa_kerja(tahun_masuk, tahun=None):
-    return (tahun or date.today().year) - int(tahun_masuk)
+def masa_kerja(tgl_masuk, acuan=None):
+    """Masa kerja (tahun penuh) dari tanggal masuk 'YYYY-MM-DD' sampai tanggal acuan (default hari ini)."""
+    acuan, m = acuan or date.today(), date.fromisoformat(tgl_masuk)
+    return acuan.year - m.year - ((acuan.month, acuan.day) < (m.month, m.day))
+
+def akhir_periode(per):
+    """'2026-11' -> date(2026, 11, 30)"""
+    y, m = int(per[:4]), int(per[5:7])
+    return date(y, m, calendar.monthrange(y, m)[1])
 
 def sisa_bulan_ke_pensiun(tgl_lahir, tgl_mulai):
     l = date.fromisoformat(tgl_lahir)
