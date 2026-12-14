@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import head, ttd, bar, icon with context %}
+{% block title %}Laporan Masa Kerja Pegawai{% endblock %}
+{% block body %}
+{% call bar(per, 'tbl-peg', 'laporan-masa-kerja-pegawai') %}<label class="chip"><input type="checkbox" data-toggle-all="tbl-peg"> tampilkan semua pegawai</label>{% endcall %}
+<div class="chip noprint" style="margin-bottom:12px"><span class="badge b-info">Sumber: SI Personalia</span> data pegawai tersinkron otomatis, hanya yang masa kerjanya &ge; {{ MIN_MK }} tahun yang masuk laporan.</div>
+<div class="sheet">
+  {{ head('LAPORAN MASA KERJA PEGAWAI') }}
+  <div class="meta"><span>PERIODE : {{ label(per) }}</span><span class="noprint">Jumlah: <b data-count-for="tbl-peg">{{ n_layak }}</b> pegawai</span></div>
+  <table id="tbl-peg"><thead><tr><th>NO</th><th data-sort="s">ID PEGAWAI</th><th data-sort="s">NAMA PEGAWAI</th><th data-sort="n">TAHUN MASUK</th><th data-sort="n">MASA KERJA</th><th data-sort="s">GOLONGAN</th></tr></thead><tbody>
+  {% for r in rows %}<tr data-row data-layak="{{ 1 if r.layak else 0 }}"><td class="c no">{{ loop.index }}</td><td class="c">{{ r.id_pegawai }}</td><td>{{ r.nama }}</td><td class="c">{{ r.tahun_masuk }}</td>
+    <td class="c" data-v="{{ r.mk }}">{{ r.mk }} TAHUN</td><td class="c">{{ r.id_golongan }}</td></tr>{% endfor %}
+  <tr class="empty-row" style="display:none"><td colspan="6" class="empty">Tidak ada pegawai yang cocok.</td></tr></tbody></table>
+  {{ ttd() }}
+</div>
+{% endblock %}

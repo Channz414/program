@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import row, actions, icon with context %}
+{% block title %}Input Cicilan Perbulan{% endblock %}
+{% block body %}
+<div class="split">
+  <div class="card">
+    <h3>{{ 'Data cicilan' if sel else 'Cicilan baru' }}</h3>
+    {% if kunci %}<div class="notice warn show">Cicilan ini sudah ada pembayaran / potongan terkirim, jadi tidak bisa diubah atau dihapus.</div>{% endif %}
+    <form class="frm" id="frm" method="post" action="/input/cicilan" {% if sel %}data-view="1"{% endif %}>
+      <input type="hidden" name="mode" value="{{ 'edit' if sel else 'baru' }}">
+      <input type="hidden" name="id_akta" value="{{ sel.id_akta if sel }}">
+      {% call row('NIP') %}<input class="lk" data-fixed="1" id="nip" name="nip" list="peglist" autocomplete="off" required placeholder="Ketik NIP atau nama pegawai" value="{{ sel.id_pegawai if sel }}">
+        <datalist id="peglist">{% for p in peg %}<option value="{{ p.nip }}">{{ p.nama }} ({{ p.gol }})</option>{% endfor %}</datalist>{% endcall %}
+      {% call row('NAMA') %}<input class="calc" id="nama" readonly value="{{ sel.nama if sel }}">{% endcall %}
+      {% call row('HARGA RUMAH (Rp)') %}<input class="lk" id="harga" name="harga" type="number" min="1" required placeholder="mis. 300000000" value="{{ sel.harga if sel }}">{% endcall %}
+      {% call row('LAMA CICILAN (bulan)') %}<input class="lk" id="tenor" name="tenor" type="number" min="1" required value="{{ sel.tenor_bulan if sel else 60 }}">{% endcall %}
+      {% call row('SUBSIDI PERUSAHAAN (' ~ PCT_P ~ '%)') %}<input class="calc" id="subsidi" readonly>{% endcall %}
+      {% call row('POTONGAN GAJI (' ~ (100-PCT_P) ~ '%)') %}<input class="calc" id="potongan" readonly>{% endcall %}
+      {% call row('TOTAL CICILAN / BULAN') %}<input class="calc" id="total" readonly>{% endcall %}
+      <div class="notice" id="note"></div>
+
+      <div class="sep">Data akta kredit</div>
+      {% call row('BANK') %}<select class="lk" name="id_bank">{% for b in banks %}<option value="{{ b.id_bank }}" {{ 'selected' if sel and sel.id_bank==b.id_bank }}>{{ b.nama_bank }}</option>{% endfor %}</select>{% endcall %}
+      {% call row('NO. AKTA') %}<input class="lk" name="no_akta" required value="{{ sel.no_akta if sel }}">{% endcall %}
+      {% call row('TANGGAL AKTA') %}<input class="lk" name="tgl_akta" type="date" required value="{{ sel.tgl_akta if sel else today.isoformat() }}">{% endcall %}
+      {% call row('DITALANGI BANK (%)') %}<input class="lk" id="persen" name="persen_bank" type="number" min="1" max="100" required value="{{ sel.persen_bank if sel else persen }}">{% endcall %}
+      {% call row('JENIS BUNGA') %}<select class="lk" id="jenis" name="jenis_bunga"><option value="flat" {{ 'selected' if sel and sel.jenis_bunga=='flat' }}>Flat (datar)</option><option value="anuitas" {{ 'selected' if sel and sel.jenis_bunga=='anuitas' }}>Anuitas</option></select>{% endcall %}
+      {% call row('SUKU BUNGA (% / tahun)') %}<input class="lk" id="suku" name="suku_bunga" type="number" step="0.01" min="0" required value="{{ sel.suku_bunga if sel else 10 }}">{% endcall %}
+      {% call row('MULAI CICILAN') %}<input class="lk" id="mulai" name="tgl_mulai" type="date" required value="{{ sel.tgl_mulai if sel else today.replace(day=1).isoformat() }}">{% endcall %}
+      {% call row('ALAMAT RUMAH') %}<input class="lk" name="alamat" value="{{ sel.alamat if sel }}">{% endcall %}
+      {% call row('LEGALITAS') %}<select class="lk" name="legalitas"><option {{ 'selected' if sel and sel.status_legalitas=='SHM' }}>SHM</option><option {{ 'selected' if sel and sel.status_legalitas=='HGB' }}>HGB</option></select>{% endcall %}
+      {{ actions(sel and not kunci, '/input/cicilan', '/input/cicilan/hapus', 'Hapus data cicilan ini beserta seluruh jadwal angsurannya?') }}
+    </form>
+  </div>
+  <div class="card sim"><h3>Simulasi perhitungan</h3>
+    <div class="donut-wrap"><div id="donut"></div>
+      <div class="legend"><div><i style="background:var(--teal)"></i>Subsidi perusahaan</div><div><i style="background:var(--pri)"></i>Potongan gaji</div></div></div>
+    <div class="kv"><span>Plafon kredit bank</span><b id="s-plafon">-</b></div>
+    <div class="kv"><span>Batas plafon golongan</span><b id="s-gol">-</b></div>
+    <div class="kv"><span>Maks tenor (sampai usia pensiun)</span><b id="s-maks">-</b></div>
+    <div class="kv"><span>Tenor yang dipakai</span><b id="s-tenor">-</b></div>
+    <div class="kv"><span>Total bunga</span><b id="s-bunga">-</b></div>
+    <div class="kv"><span>Total pembayaran</span><b id="s-bayar">-</b></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="toolbar"><h3 style="margin:0">Daftar cicilan</h3><span class="grow"></span>
+    <div class="search">{{ icon('search') }}<input type="search" placeholder="Cari NIP / nama / bank..." data-filter-for="tbl-cicilan"></div></div>
+  <div class="tw"><table id="tbl-cicilan"><thead><tr><th data-sort="s">NIP</th><th data-sort="s">Nama</th><th data-sort="s">Bank</th><th data-sort="n">Harga rumah</th><th data-sort="n" class="c">Lama</th><th class="c">Bunga</th><th data-sort="n">Total / bulan</th><th data-sort="n" class="c">Progres</th><th></th></tr></thead><tbody>
+  {% for r in rows %}<tr class="pick" data-row onclick="location='/input/cicilan?id={{ r.id_akta }}'">
+    <td>{{ r.id_pegawai }}</td><td>{{ r.nama }}</td><td>{{ r.nama_bank }}</td><td class="n" data-v="{{ r.harga }}">{{ r.harga|rp }}</td>
+    <td class="c" data-v="{{ r.tenor_bulan }}">{{ r.tenor_bulan }} bln</td><td class="c">{{ r.jenis_bunga }}</td><td class="n" data-v="{{ r.total1 }}">{{ r.total1|rp }}</td>
+    <td class="c" data-v="{{ r.lunas }}">{{ r.lunas }} / {{ r.tenor_bulan }}</td>
+    <td class="c"><button class="btn sm" type="button" onclick="event.stopPropagation();jadwal({{ r.id_akta }})">Jadwal</button></td></tr>
+  {% endfor %}<tr class="empty-row" {% if rows %}style="display:none"{% endif %}><td colspan="9" class="empty">Belum ada data cicilan.</td></tr></tbody></table></div>
+</div>
+{% endblock %}
+{% block script %}<script>
+const PEG = {{ peg|tojson }}, byNip = Object.fromEntries(PEG.map(p => [p.nip, p]));
+let timer;
+function hitung() {
+  const nip = $('#nip').value.trim(), p = byNip[nip], note = $('#note');
+  $('#nama').value = p ? p.nama : '';
+  note.className = 'notice';
+  if (nip && !p) { note.className = 'notice bad show'; note.textContent = 'NIP tidak ditemukan di Personalia, atau masa kerja belum mencapai {{ MIN_MK }} tahun.'; }
+  const q = new URLSearchParams({ nip, harga: $('#harga').value, tenor: $('#tenor').value, jenis_bunga: $('#jenis').value,
+    suku_bunga: $('#suku').value, persen_bank: $('#persen').value, tgl_mulai: $('#mulai').value });
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const r = await (await fetch('/api/hitung?' + q)).json();
+    ['subsidi', 'potongan', 'total'].forEach(k => $('#' + k).value = r.ok ? rp(r[k]) : '');
+    $('#s-plafon').textContent = r.plafon ? rp(r.plafon) : '-'; $('#s-gol').textContent = r.plafon_maks ? rp(r.plafon_maks) : '-';
+    $('#s-maks').textContent = r.maks_tenor != null ? r.maks_tenor + ' bulan' : '-'; $('#s-tenor').textContent = r.ok ? r.tenor + ' bulan' : '-';
+    $('#s-bunga').textContent = r.ok ? rp(r.total_bunga) : '-'; $('#s-bayar').textContent = r.ok ? rp(r.total_bayar) : '-';
+    donut($('#donut'), r.ok ? [{ l: 'Subsidi perusahaan', v: r.subsidi, c: 'var(--teal)' }, { l: 'Potongan gaji', v: r.potongan, c: 'var(--pri)' }] : [], r.ok ? '{{ PCT_P }} : {{ 100-PCT_P }}' : '-', r.ok ? 'per bulan' : '');
+    if (nip && p && !r.ok && r.error) { note.className = 'notice bad show'; note.textContent = r.error; }
+    else if (r.ok && r.disesuaikan) { note.className = 'notice warn show'; note.textContent = `Tenor akan disesuaikan otomatis menjadi ${r.tenor} bulan karena melebihi sisa masa kerja sampai usia pensiun.`; }
+    else if (r.ok) { note.className = 'notice good show'; note.textContent = 'Perhitungan valid. Klik SAVE untuk menyimpan akta dan membuat jadwal angsuran.'; }
+  }, 180);
+}
+$('#frm').addEventListener('input', hitung); $('#frm').addEventListener('change', hitung);
+hitung();
+
+async function jadwal(id) {
+  const r = await (await fetch('/api/jadwal/' + id)).json(); if (!r.ok) return toast('Jadwal tidak ditemukan.', 'err');
+  const a = r.akta, tr = r.rows.map(x => `<tr><td class="c">${x.bulan_ke}</td><td>${x.tgl_jatuh_tempo.split('-').reverse().join('/')}</td><td class="n">${rp(x.cicilan_pokok)}</td><td class="n">${rp(x.cicilan_bunga)}</td><td class="n">${rp(x.total_cicilan)}</td><td class="n">${rp(x.bagian_perusahaan)}</td><td class="n">${rp(x.bagian_pegawai)}</td><td class="c"><span class="badge ${x.status_bayar === 'lunas' ? 'b-ok' : 'b-warn'}">${x.status_bayar === 'lunas' ? 'Lunas' : 'Belum'}</span></td></tr>`).join('');
+  const m = openModal(`<div class="toolbar"><h3 style="margin:0">Jadwal angsuran: ${a.nama} (${a.nip})</h3><span class="grow"></span><button class="btn sm" data-close>Tutup</button></div>
+    <p class="muted">${a.bank} &middot; Akta ${a.no_akta} &middot; Plafon ${rp(a.plafon)} &middot; ${a.jenis} ${a.suku}% &middot; ${a.tenor} bulan</p>
+    <div class="chart" id="jc" data-h="170"></div><div class="legend"><i style="background:var(--pri)"></i>Pokok &nbsp; <i style="background:#f59e0b"></i>Bunga</div>
+    <div class="tw" style="max-height:42vh"><table><thead><tr><th>Ke</th><th>Jatuh tempo</th><th>Pokok</th><th>Bunga</th><th>Total</th><th>Perusahaan</th><th>Pegawai</th><th>Status</th></tr></thead><tbody>${tr}</tbody></table></div>`, true);
+  $('[data-close]', m.box).onclick = m.close;
+  stacked($('#jc', m.box), r.rows.map(x => ({ l: 'Bulan ' + x.bulan_ke, a: x.cicilan_pokok, b: x.cicilan_bunga })), ['var(--pri)', '#f59e0b'], ['Pokok', 'Bunga']);
+}
+</script>{% endblock %}

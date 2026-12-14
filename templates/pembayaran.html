@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import row, actions, icon with context %}
+{% block title %}Input Pembayaran{% endblock %}
+{% block body %}
+<div class="split">
+  <div class="card">
+    <h3>{{ 'Data pembayaran' if sel else 'Catat pembayaran cicilan' }}</h3>
+    <form class="frm" id="frm" method="post" action="/input/pembayaran" {% if sel %}data-view="1"{% endif %}>
+      <input type="hidden" name="mode" value="{{ 'edit' if sel else 'baru' }}">
+      {% if sel %}<input type="hidden" name="id_angsuran" value="{{ sel.id_angsuran }}">{% endif %}
+      {% call row('NIP') %}<input class="lk" data-fixed="1" id="nip" list="peglist" autocomplete="off" required placeholder="Ketik NIP atau nama pegawai" value="{{ sel.id_pegawai if sel else nip }}">
+        <datalist id="peglist">{% for p in pil %}<option value="{{ p.id_pegawai }}">{{ p.nama }}</option>{% endfor %}</datalist>{% endcall %}
+      {% call row('NAMA') %}<input class="calc" id="nama" readonly value="{{ sel.nama if sel }}">{% endcall %}
+      {% call row('NAMA BANK') %}<input class="calc" id="bank" readonly value="{{ sel.nama_bank if sel }}">{% endcall %}
+      {% call row('NOMOR REKENING') %}<input class="lk" id="rek" name="no_rekening" maxlength="16" inputmode="numeric" pattern="[0-9]{1,16}" required placeholder="maks. 16 digit angka" value="{{ sel.no_rekening or '' if sel }}">{% endcall %}
+      {% call row('CICILAN KE-') %}{% if sel %}<input class="calc" readonly value="{{ sel.bulan_ke }} / {{ sel.tenor_bulan }}">
+        {% else %}<select id="ke" name="id_angsuran" required><option value="">- pilih NIP dulu -</option></select>{% endif %}{% endcall %}
+      <div class="notice" id="note"></div>
+      {{ actions(sel, '/input/pembayaran', '/input/pembayaran/batal', 'Batalkan pembayaran ini? Status cicilan kembali menjadi belum dibayar.') }}
+    </form>
+  </div>
+  <div class="card sim"><h3>Progres pelunasan</h3>
+    <div class="kv"><span>Cicilan lunas</span><b id="p-lunas">{{ prog if sel }}{{ '' if sel else '-' }}</b></div>
+    <div class="progress"><div id="p-bar" style="width:{{ (prog * 100 / sel.tenor_bulan)|round(1) if sel else 0 }}%"></div></div>
+    <div class="kv"><span>Total cicilan</span><b id="p-total">{{ sel.tenor_bulan if sel else '-' }}</b></div>
+    <p class="muted" style="font-size:12.5px;margin-bottom:0">Pembayaran harus berurutan. Nomor rekening tersimpan di akta kredit dan dipakai pada laporan pembayaran ke bank.</p>
+  </div>
+</div>
+<div class="card">
+  <div class="toolbar"><h3 style="margin:0">Pembayaran terakhir</h3><span class="grow"></span>
+    <div class="search">{{ icon('search') }}<input type="search" placeholder="Cari..." data-filter-for="tbl-bayar"></div></div>
+  <div class="tw"><table id="tbl-bayar"><thead><tr><th data-sort="s">NIP</th><th data-sort="s">Nama</th><th data-sort="s">Bank</th><th>Nomor rekening</th><th data-sort="n" class="c">Cicilan ke-</th><th data-sort="n">Jumlah</th></tr></thead><tbody>
+  {% for r in riwayat %}<tr class="pick" data-row onclick="location='/input/pembayaran?id={{ r.id_angsuran }}'"><td>{{ r.id_pegawai }}</td><td>{{ r.nama }}</td><td>{{ r.nama_bank }}</td>
+    <td>{{ r.no_rekening or '-' }}</td><td class="c">{{ r.bulan_ke }}</td><td class="n" data-v="{{ r.total_cicilan }}">{{ r.total_cicilan|rp }}</td></tr>
+  {% endfor %}<tr class="empty-row" {% if riwayat %}style="display:none"{% endif %}><td colspan="6" class="empty">Belum ada pembayaran.</td></tr></tbody></table></div>
+</div>
+{% endblock %}
+{% block script %}{% if not sel %}<script>
+let timer;
+async function muat() {
+  const v = $('#nip').value.trim(), note = $('#note'), ke = $('#ke');
+  ['nama', 'bank', 'rek'].forEach(i => $('#' + i).value = ''); note.className = 'notice';
+  ke.innerHTML = '<option value="">- pilih NIP dulu -</option>'; $('#p-lunas').textContent = '-'; $('#p-total').textContent = '-'; $('#p-bar').style.width = '0';
+  if (v.length < 3) return;
+  const r = await (await fetch('/api/cicilan-belum?nip=' + encodeURIComponent(v))).json();
+  if (!r.ok) { if (v.length >= 5) { note.className = 'notice bad show'; note.textContent = r.error; } return; }
+  $('#nama').value = r.nama; $('#bank').value = r.bank; $('#rek').value = r.rekening;
+  ke.innerHTML = r.cicilan.map(c => `<option value="${c.id}">Cicilan ke-${c.ke} / ${r.tenor} - ${rp(c.total)} (jatuh tempo ${c.jt.split('-').reverse().join('/')})</option>`).join('');
+  $('#p-lunas').textContent = r.lunas; $('#p-total').textContent = r.tenor; $('#p-bar').style.width = (r.lunas * 100 / r.tenor) + '%';
+  note.className = 'notice good show'; note.textContent = `Cicilan berikutnya: ke-${r.cicilan[0].ke}. Lengkapi nomor rekening lalu klik SAVE.`;
+}
+$('#nip').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(muat, 250); });
+if ($('#nip').value) muat();
+</script>{% endif %}{% endblock %}

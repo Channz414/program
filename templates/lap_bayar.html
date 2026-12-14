@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import head, ttd, bar, icon with context %}
+{% block title %}Laporan Pembayaran Cicilan{% endblock %}
+{% block body %}
+<div class="pills noprint">{% for b in banks %}<a class="pill {{ 'on' if bank and bank.id_bank==b.id_bank }}" href="{{ url_for('laporan_pembayaran', periode=per, bank=b.id_bank) }}">{{ b.nama_bank }}</a>{% endfor %}</div>
+{% call bar(per, 'tbl-lb', 'laporan-pembayaran-cicilan-' ~ per) %}{% endcall %}
+<div class="sheet">
+  {{ head('LAPORAN PEMBAYARAN CICILAN') }}
+  <div class="meta"><span>PERIODE : {{ label(per) }}</span><span>KODE BANK : {{ bank.kode_bank if bank }}<br>NAMA BANK : {{ bank.nama_bank if bank }}</span></div>
+  <table id="tbl-lb"><thead><tr><th>NO</th><th data-sort="s">ID PEGAWAI</th><th data-sort="s">NAMA PEGAWAI</th><th data-sort="s">NOMOR REKENING</th><th data-sort="n">CICILAN KE-</th></tr></thead><tbody>
+  {% for r in rows %}<tr data-row><td class="c no">{{ loop.index }}</td><td class="c">{{ r.id_pegawai }}</td><td>{{ r.nama }}</td><td class="c">{{ r.no_rekening or '-' }}</td><td class="c">{{ r.bulan_ke }}</td></tr>{% endfor %}
+  <tr class="empty-row" {% if rows %}style="display:none"{% endif %}><td colspan="5" class="empty">Belum ada pembayaran pada periode / bank ini. Catat lewat menu Input Pembayaran.</td></tr></tbody></table>
+  {{ ttd() }}
+</div>
+{% endblock %}

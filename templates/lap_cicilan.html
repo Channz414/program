@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import head, ttd, bar, icon with context %}
+{% block title %}Laporan Cicilan Perbulan{% endblock %}
+{% block body %}
+{% call bar(per, 'tbl-lc', 'laporan-cicilan-perbulan-' ~ per) %}{% endcall %}
+<div class="grid g3 noprint" style="margin-bottom:16px">
+  <div class="card stat" style="margin:0"><div><b>{{ tot.total_cicilan|rp }}</b><span>Total cicilan bulan ini</span></div></div>
+  <div class="card stat" style="margin:0"><div><b style="color:var(--teal)">{{ tot.bagian_perusahaan|rp }}</b><span>Subsidi perusahaan ({{ PCT_P }}%)</span></div></div>
+  <div class="card stat" style="margin:0"><div><b>{{ tot.bagian_pegawai|rp }}</b><span>Potongan gaji ({{ 100-PCT_P }}%)</span></div></div>
+</div>
+<div class="sheet">
+  {{ head('LAPORAN CICILAN PERBULAN') }}
+  <div class="meta"><span>PERIODE : {{ label(per) }}</span></div>
+  <table id="tbl-lc"><thead><tr><th>NO</th><th data-sort="s">ID<br>PEGAWAI</th><th data-sort="s">NAMA<br>PEGAWAI</th><th data-sort="n">HARGA<br>RUMAH</th><th data-sort="n">LAMA<br>CICILAN</th><th data-sort="n">SUB.<br>PERUSAHAAN</th><th data-sort="n">POT. GAJI</th><th data-sort="n">TOTAL<br>CICILAN/BULAN</th></tr></thead><tbody>
+  {% for r in rows %}<tr data-row><td class="c no">{{ loop.index }}</td><td class="c">{{ r.id_pegawai }}</td><td>{{ r.nama }}</td><td class="n" data-v="{{ r.harga }}">{{ r.harga|rp }}</td>
+    <td class="c" data-v="{{ r.tenor_bulan }}">{{ r.tenor_bulan }} BULAN</td><td class="n" data-v="{{ r.bagian_perusahaan }}">{{ r.bagian_perusahaan|rp }}</td>
+    <td class="n" data-v="{{ r.bagian_pegawai }}">{{ r.bagian_pegawai|rp }}</td><td class="n" data-v="{{ r.total_cicilan }}">{{ r.total_cicilan|rp }}</td></tr>{% endfor %}
+  <tr class="empty-row" {% if rows %}style="display:none"{% endif %}><td colspan="8" class="empty">Tidak ada cicilan pada periode ini.</td></tr></tbody></table>
+  {{ ttd() }}
+</div>
+<form class="noprint" method="post" action="/penggajian/kirim" data-confirm="Kirim {{ rows|length }} potongan gaji periode {{ label(per) }} ke Subsistem Penggajian?">
+  <input type="hidden" name="periode" value="{{ per }}">
+  <button class="btn pri" {{ 'disabled' if not rows }}>{{ icon('send') }} Kirim potongan ke SI Penggajian</button>
+  <span class="muted" style="margin-left:10px">Sudah terkirim periode ini: <b>{{ terkirim }}</b> dari {{ rows|length }}</span>
+</form>
+{% endblock %}

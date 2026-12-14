@@ -1,0 +1,37 @@
+{% from '_ui.html' import icon with context %}
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ self.title() }} - SI Perumahan PT ABC</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';</script>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<body>
+<div class="app">
+<aside class="noprint" id="side">
+  <div class="brand"><div class="mark">{{ icon('home') }}</div><div><b>SI Perumahan</b><small>PT ABC Cabang Padang</small></div></div>
+  <a href="/" class="{{ 'on' if endpoint=='dashboard' }}">{{ icon('home') }} Beranda</a>
+  <h6>Input</h6>
+  <a href="/input/cicilan" class="{{ 'on' if endpoint=='input_cicilan' }}">{{ icon('percent') }} Cicilan Perbulan</a>
+  <a href="/input/pembayaran" class="{{ 'on' if endpoint=='input_pembayaran' }}">{{ icon('card') }} Pembayaran</a>
+  <h6>Laporan</h6>
+  <a href="/laporan/pegawai" class="{{ 'on' if endpoint=='laporan_pegawai' }}">{{ icon('users') }} Masa Kerja Pegawai</a>
+  <a href="/laporan/cicilan" class="{{ 'on' if endpoint=='laporan_cicilan' }}">{{ icon('file') }} Cicilan Perbulan</a>
+  <a href="/laporan/pembayaran" class="{{ 'on' if endpoint=='laporan_pembayaran' }}">{{ icon('wallet') }} Pembayaran Cicilan</a>
+  <div class="src"><i></i><b>SI Personalia</b><br>Data pegawai tersinkron otomatis (saat ini data dummy).</div>
+</aside>
+<div class="main">
+  <header class="topbar noprint">
+    <button class="icon-btn" id="menu" aria-label="Menu">{{ icon('menu') }}</button>
+    <div><h1>{% block title %}{% endblock %}</h1></div>
+    <span class="sp"></span>
+    <button class="icon-btn" id="theme" title="Ganti tema (terang/gelap)">{{ icon('moon') }}</button>
+    <div class="avatar"><span>AP</span>Admin Perumahan</div>
+  </header>
+  <div class="content">{% block body %}{% endblock %}</div>
+</div>
+</div>
+<div id="toasts"></div>
+<script>window.FLASH = {{ get_flashed_messages(with_categories=true)|tojson }};</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block script %}{% endblock %}
+</body></html>

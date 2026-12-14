@@ -1,0 +1,62 @@
+{% macro icon(n) %}<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+{%- if n=='home' %}<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+{%- elif n=='users' %}<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+{%- elif n=='percent' %}<line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>
+{%- elif n=='card' %}<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>
+{%- elif n=='file' %}<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+{%- elif n=='send' %}<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+{%- elif n=='printer' %}<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>
+{%- elif n=='download' %}<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+{%- elif n=='search' %}<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+{%- elif n=='moon' %}<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+{%- elif n=='menu' %}<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
+{%- elif n=='left' %}<polyline points="15 18 9 12 15 6"/>
+{%- elif n=='right' %}<polyline points="9 18 15 12 9 6"/>
+{%- elif n=='check' %}<polyline points="20 6 9 17 4 12"/>
+{%- elif n=='layers' %}<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
+{%- elif n=='db' %}<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+{%- elif n=='wallet' %}<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>
+{%- elif n=='clock' %}<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+{%- endif %}</svg>{% endmacro %}
+
+{# kop surat laporan #}
+{% macro head(title) %}
+<div class="kopw"><div class="logo">Logo<br>PT.ABC</div>
+  <div class="kop"><div>PT. ABC CABANG PADANG</div><div class="u">JL. H. M. HAMKA 10 PADANG</div><div class="t">{{ title }}</div></div></div>
+{% endmacro %}
+
+{% macro row(label) %}
+<div class="row"><label>{{ label }}</label>{{ caller() }}</div>
+{% endmacro %}
+
+{# tombol sesuai desain: SAVE / ADD / EDIT / DELETE / EXIT #}
+{% macro actions(view, add_url, delete_url, delete_msg) %}
+<div class="btns noprint">
+  <button class="btn pri" id="b-save" type="submit" {{ 'disabled' if view }}>{{ icon('check') }} SAVE</button>
+  <a class="btn" href="{{ add_url }}">ADD</a>
+  <button class="btn" id="b-edit" type="button" {{ '' if view else 'disabled' }}>EDIT</button>
+  <button class="btn danger" type="submit" formaction="{{ delete_url }}" formnovalidate data-confirm="{{ delete_msg }}" {{ '' if view else 'disabled' }}>DELETE</button>
+  <a class="btn" href="/">EXIT</a>
+</div>
+{% endmacro %}
+
+{% macro ttd() %}
+<div class="ttd">PADANG, {{ today.strftime('%d/%m/%Y') }}<br>TTD<br><br><br>( ........................ )</div>
+{% endmacro %}
+
+{# toolbar laporan: periode, cari, export, cetak #}
+{% macro bar(per, tbl, file) %}
+<div class="toolbar noprint">
+  <div class="pager">
+    <a class="icon-btn" title="Bulan sebelumnya" href="{{ url_for(request.endpoint, periode=geser(per,-1), bank=request.args.get('bank')) }}">{{ icon('left') }}</a>
+    <form method="get" style="margin:0">{% if request.args.get('bank') %}<input type="hidden" name="bank" value="{{ request.args.get('bank') }}">{% endif %}
+      <input type="month" name="periode" value="{{ per }}" onchange="this.form.submit()"></form>
+    <a class="icon-btn" title="Bulan berikutnya" href="{{ url_for(request.endpoint, periode=geser(per,1), bank=request.args.get('bank')) }}">{{ icon('right') }}</a>
+  </div>
+  <div class="search">{{ icon('search') }}<input type="search" placeholder="Cari di laporan..." data-filter-for="{{ tbl }}"></div>
+  {{ caller() if caller else '' }}
+  <span class="grow"></span>
+  <button class="btn" type="button" data-export="{{ tbl }}" data-file="{{ file }}">{{ icon('download') }} CSV</button>
+  <button class="btn pri" type="button" onclick="print()">{{ icon('printer') }} Cetak</button>
+</div>
+{% endmacro %}

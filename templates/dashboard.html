@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import icon with context %}
+{% block title %}Beranda{% endblock %}
+{% block body %}
+<div class="grid g5" style="margin-bottom:20px">
+  <div class="card stat"><div class="bub">{{ icon('users') }}</div><div><b data-count="{{ stat.layak }}">0</b><span>Pegawai masa kerja &ge; {{ MIN_MK }} th (dari {{ stat.pegawai }})</span></div></div>
+  <div class="card stat"><div class="bub">{{ icon('layers') }}</div><div><b data-count="{{ stat.aktif }}">0</b><span>Cicilan berjalan</span></div></div>
+  <div class="card stat"><div class="bub">{{ icon('wallet') }}</div><div><b data-count="{{ stat.subsidi }}" data-fmt="rp">0</b><span>Subsidi perusahaan bulan ini</span></div></div>
+  <div class="card stat"><div class="bub">{{ icon('percent') }}</div><div><b data-count="{{ stat.potongan }}" data-fmt="rp">0</b><span>Potongan gaji bulan ini</span></div></div>
+  <div class="card stat"><div class="bub">{{ icon('clock') }}</div><div><b data-count="{{ stat.belum }}">0</b><span>Belum dibayar dari {{ stat.n_bln }} cicilan bulan ini</span></div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h3>Proyeksi cicilan 12 bulan ke depan</h3>
+    <div class="chart" data-stacked data-h="230" data-json='{{ proy|tojson }}' data-colors='["var(--teal)","var(--pri)"]' data-names='["Subsidi perusahaan","Potongan gaji"]'></div>
+    <div class="legend"><i style="background:var(--teal)"></i>Subsidi perusahaan ({{ PCT_P }}%) &nbsp; <i style="background:var(--pri)"></i>Potongan gaji ({{ 100-PCT_P }}%)</div></div>
+  <div class="card"><h3>Komposisi bulan ini</h3>
+    <div class="chart" style="display:grid;place-items:center" data-donut data-top="{{ PCT_P }} : {{ 100-PCT_P }}" data-sub="subsidi : potongan"
+         data-parts='[{"l":"Subsidi perusahaan","v":{{ stat.subsidi }},"c":"var(--teal)"},{"l":"Potongan gaji","v":{{ stat.potongan }},"c":"var(--pri)"}]'></div>
+    <div class="legend" style="text-align:center">Total cicilan bulan ini <b>{{ (stat.subsidi+stat.potongan)|rp }}</b></div></div>
+</div>
+<div class="card"><h3>Alur sistem (sesuai ASI baru)</h3>
+  <div class="steps">
+    <a class="step" href="/laporan/pegawai"><i>1</i><b>Data pegawai</b><small>Otomatis dari SI Personalia, disaring masa kerja &ge; {{ MIN_MK }} tahun</small></a>
+    <a class="step" href="/input/cicilan"><i>2</i><b>Akta kredit &amp; hitung cicilan</b><small>Subsidi/potongan, tenor disesuaikan usia pensiun</small></a>
+    <a class="step" href="/laporan/cicilan"><i>3</i><b>Laporan cicilan perbulan</b><small>Dikirim ke SI Penggajian</small></a>
+    <a class="step" href="/input/pembayaran"><i>4</i><b>Input pembayaran</b><small>Catat cicilan yang dibayar</small></a>
+    <a class="step" href="/laporan/pembayaran"><i>5</i><b>Laporan pembayaran cicilan</b><small>Dikirim ke Bank</small></a>
+  </div></div>
+<div class="card"><h3>Jatuh tempo bulan ini ({{ label(per) }})</h3>
+  <div class="tw"><table id="tbl-dash"><thead><tr><th>NIP</th><th>Nama</th><th>Bank</th><th class="c">Cicilan ke-</th><th>Total</th><th class="c">Status</th><th></th></tr></thead><tbody>
+  {% for r in bln %}<tr data-row><td>{{ r.id_pegawai }}</td><td>{{ r.nama }}</td><td>{{ r.nama_bank }}</td><td class="c">{{ r.bulan_ke }} / {{ r.tenor_bulan }}</td><td class="n">{{ r.total_cicilan|rp }}</td>
+    <td class="c"><span class="badge {{ 'b-ok' if r.status_bayar=='lunas' else 'b-warn' }}">{{ 'Lunas' if r.status_bayar=='lunas' else 'Belum dibayar' }}</span></td>
+    <td class="c">{% if r.status_bayar!='lunas' %}<a class="btn sm pri" href="/input/pembayaran?nip={{ r.id_pegawai }}">Bayar</a>{% endif %}</td></tr>
+  {% else %}<tr class="empty-row"><td colspan="7" class="empty">Belum ada cicilan jatuh tempo bulan ini.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

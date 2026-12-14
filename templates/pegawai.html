@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import head, row, actions with context %}
+{% block body %}
+<div class="sheet">
+  {{ head('INPUT DATA PEGAWAI') }}
+  <form class="frm" method="post" action="/input/pegawai" {% if sel %}data-view="1"{% endif %}>
+    <input type="hidden" name="mode" value="{{ 'edit' if sel else 'baru' }}">
+    {% call row('NIP') %}<input class="lk" data-fixed="1" name="nip" maxlength="5" required value="{{ sel.id_pegawai if sel }}">{% endcall %}
+    {% call row('NAMA') %}<input class="lk" name="nama" maxlength="25" required value="{{ sel.nama if sel }}">{% endcall %}
+    {% call row('GOLONGAN') %}<select class="lk" name="golongan">{% for g in gol %}<option value="{{ g.id_golongan }}" {{ 'selected' if sel and sel.id_golongan==g.id_golongan }}>{{ g.id_golongan }} - {{ g.nama_golongan }}</option>{% endfor %}</select>{% endcall %}
+    {% call row('TAHUN MASUK') %}<input class="lk" id="thn" name="tahun_masuk" type="number" min="1950" max="{{ today.year }}" required value="{{ sel.tahun_masuk if sel }}">{% endcall %}
+    {% call row('MASA KERJA') %}<input class="calc" id="mk" readonly value="{{ sel.mk if sel }}">{% endcall %}
+    {% call row('TGL LAHIR', 'untuk cek usia pensiun') %}<input class="lk" name="tgl_lahir" type="date" required value="{{ sel.tgl_lahir if sel }}">{% endcall %}
+    {{ actions(sel, '/input/pegawai', '/input/pegawai/hapus') }}
+  </form>
+</div>
+<div class="sheet">
+  <b>Daftar Pegawai</b> <span class="hint">(klik baris untuk melihat / mengubah)</span>
+  <table><tr><th>NIP</th><th>NAMA</th><th>GOL</th><th>TAHUN MASUK</th><th>MASA KERJA</th><th>LAYAK</th></tr>
+  {% for r in rows %}<tr class="pick" onclick="location='/input/pegawai?nip={{ r.id_pegawai }}'" style="cursor:pointer">
+    <td class="c">{{ r.id_pegawai }}</td><td>{{ r.nama }}</td><td class="c">{{ r.id_golongan }}</td><td class="c">{{ r.tahun_masuk }}</td>
+    <td class="c">{{ r.mk }} tahun</td><td class="c">{{ 'Ya' if r.mk >= MIN_MK else 'Belum' }}</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}
+{% block script %}<script>
+const thn = document.getElementById('thn'), mk = document.getElementById('mk');
+thn.addEventListener('input', () => mk.value = thn.value ? new Date().getFullYear() - thn.value : '');
+</script>{% endblock %}
