@@ -1,44 +1,44 @@
-"""Akses data pegawai dari SUBSISTEM PERSONALIA.
+"""Akses data pegawai dari SUBSISTEM PERSONALIA (hanya BACA, tidak pernah menulis).
 
-SEKARANG : data dummy (rancangan database Personalia belum ada).
-NANTI    : ganti isi semua() dan ambil() dengan query ke database Personalia / panggilan API.
-           Bagian lain aplikasi cukup memakai dua fungsi ini, jadi tidak perlu diubah.
+SEKARANG : membaca personalia_dummy.db, yaitu salinan SQLite dari data kiriman tim Personalia
+           (dibuat lewat:  python import_personalia.py personalia_dump.sql).
+NANTI    : kalau database Personalia asli (MySQL) sudah bisa diakses, cukup ganti isi _baca() di bawah
+           (atau panggil API mereka). Bagian lain aplikasi cukup memakai semua(), by_nip(), by_id(), peta().
+
+Prinsip: hanya kolom yang dibutuhkan Perumahan yang diambil (tidak ada NIK, no KK, alamat, telepon, dll).
 """
+import os, sqlite3
 from datetime import date
 import logic
 
-GOLONGAN = {
-    "G1": ("Golongan I",   150_000_000),
-    "G2": ("Golongan II",  250_000_000),
-    "G3": ("Golongan III", 400_000_000),
-    "G4": ("Golongan IV",  600_000_000),
-}
+PERSONALIA_DB = os.environ.get("PERSONALIA_DB", "personalia_dummy.db")
 
-# nip, nama, usia, masa kerja (tahun), golongan
-_DUMMY = [
-    ("10001", "Budi Santoso",    40, 8,  "G2"),
-    ("10002", "Siti Rahma",      35, 6,  "G3"),
-    ("10003", "Andi Pratama",    30, 3,  "G1"),   # belum 5 tahun
-    ("10004", "Rina Wulandari",  45, 15, "G4"),
-    ("10005", "Joko Susilo",     57, 20, "G2"),   # hampir pensiun (usia 58)
-    ("10006", "Dewi Lestari",    28, 1,  "G1"),   # belum 5 tahun
-    ("10007", "Hendra Wijaya",   38, 10, "G3"),
-    ("10008", "Maya Anggraini",  33, 5,  "G2"),
-    ("10009", "Fajar Nugroho",   50, 22, "G4"),
-    ("10010", "Putri Amelia",    29, 2,  "G1"),   # belum 5 tahun
-    ("10011", "Rudi Hartono",    44, 12, "G3"),
-    ("10012", "Ani Suryani",     36, 7,  "G2"),
-]
+def _baca():
+    if not os.path.exists(PERSONALIA_DB):
+        raise RuntimeError(f"{PERSONALIA_DB} belum ada. Jalankan: python import_personalia.py personalia_dump.sql")
+    con = sqlite3.connect(f"file:{PERSONALIA_DB}?mode=ro", uri=True); con.row_factory = sqlite3.Row
+    rows = con.execute("""SELECT p.id_pegawai, p.nip_pegawai, p.nama, p.tanggal_lahir, p.tanggal_masuk, p.status_aktif,
+                                 g.id_golongan, g.kode_golongan, g.nama_golongan, j.nama_jabatan
+                          FROM pegawai p JOIN golongan g USING(id_golongan) LEFT JOIN jabatan j USING(id_jabatan)
+                          ORDER BY p.nip_pegawai""").fetchall()
+    con.close(); return rows
 
 def semua():
-    """Semua pegawai aktif+nonaktif. Kunci: id_pegawai, nama, tgl_lahir, tahun_masuk, id_golongan,
-    nama_golongan, plafon_maks, aktif, mk (masa kerja tahun ini)."""
-    t, out = date.today(), []
-    for nip, nama, usia, mk, gol in _DUMMY:
-        out.append(dict(id_pegawai=nip, nama=nama, tgl_lahir=date(t.year - usia, t.month, 1).isoformat(),
-                        tahun_masuk=t.year - mk, id_golongan=gol, nama_golongan=GOLONGAN[gol][0],
-                        plafon_maks=GOLONGAN[gol][1], aktif=True, mk=logic.masa_kerja(t.year - mk)))
+    """Daftar pegawai. Kunci: id_pegawai (int, kunci bersama antar subsistem), nip, nama, tgl_lahir, tgl_masuk,
+    tahun_masuk, id_golongan (int), kode_golongan, nama_golongan, jabatan, aktif, mk (masa kerja sampai hari ini)."""
+    out = []
+    for r in _baca():
+        out.append(dict(id_pegawai=r["id_pegawai"], nip=r["nip_pegawai"], nama=r["nama"], tgl_lahir=r["tanggal_lahir"],
+                        tgl_masuk=r["tanggal_masuk"], tahun_masuk=int(r["tanggal_masuk"][:4]), id_golongan=r["id_golongan"],
+                        kode_golongan=r["kode_golongan"], nama_golongan=r["nama_golongan"], jabatan=r["nama_jabatan"],
+                        aktif=bool(r["status_aktif"]), mk=logic.masa_kerja(r["tanggal_masuk"])))
     return out
 
-def ambil(nip):
-    return next((p for p in semua() if p["id_pegawai"] == nip), None)
+def peta():            # {id_pegawai: pegawai}  (sekali baca, untuk menempelkan nama ke banyak baris)
+    return {p["id_pegawai"]: p for p in semua()}
+
+def by_id(id_pegawai):
+    return peta().get(id_pegawai)
+
+def by_nip(nip):
+    return next((p for p in semua() if p["nip"] == (nip or "").strip()), None)
